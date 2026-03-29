@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sopa de Letras – Redes Sociales</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;padding:10px}
+  h1{text-align:center;color:#fff;font-size:1.3em;margin-bottom:6px;text-shadow:0 2px 4px rgba(0,0,0,.3)}
+  .subtitle{text-align:center;color:rgba(255,255,255,.85);font-size:.85em;margin-bottom:8px}
+  .container{max-width:900px;margin:0 auto}
+  .top-bar{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.15);border-radius:12px;padding:8px 14px;margin-bottom:8px;backdrop-filter:blur(10px)}
+  .timer{font-size:1.5em;font-weight:bold;color:#fff;letter-spacing:2px}
+  .timer.warning{color:#ff6b6b;animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+  .score-info{color:#fff;font-size:.9em;text-align:right}
+  .main-layout{display:flex;gap:10px;flex-wrap:wrap}
+  .grid-wrap{flex:1;min-width:280px}
+  .side-panel{width:200px;min-width:160px}
+  #grid{display:grid;gap:2px;user-select:none;touch-action:none;background:#ffffff;padding:6px;border-radius:12px}
+  .cell{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:1em;border-radius:4px;background:#fff;color:#333;cursor:pointer;transition:background .1s,transform .1s;border:2px solid #222}
+  .cell.selected{background:#ffd700;color:#333;transform:scale(1.1);border-color:#ff8c00}
+  .cell.found{background:#51cf66;color:#fff;border-color:#2f9e44}
+  .words-panel{background:rgba(255,255,255,.15);border-radius:12px;padding:10px;backdrop-filter:blur(10px)}
+  .words-panel h3{color:#fff;font-size:.9em;margin-bottom:8px;text-align:center}
+  .word-item{color:#fff;font-size:.78em;padding:4px 6px;margin:3px 0;border-radius:6px;background:rgba(255,255,255,.1);transition:all .3s;display:flex;align-items:center;gap:6px}
+  .word-item.found{text-decoration:line-through;background:rgba(81,207,102,.3);color:#b8ffca}
+  .word-item .check{display:none}
+  .word-item.found .check{display:inline}
+  .top3-panel{margin-top:8px;background:rgba(255,255,255,.15);border-radius:12px;padding:10px;backdrop-filter:blur(10px)}
+  .top3-panel h3{color:#ffd700;font-size:.9em;margin-bottom:8px;text-align:center}
+  .top3-entry{color:#fff;font-size:.78em;padding:3px 6px;display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.1)}
+  .medal{margin-right:4px}
+  .btn{padding:8px 20px;border:none;border-radius:20px;font-weight:bold;cursor:pointer;font-size:.9em;transition:transform .2s,box-shadow .2s}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+  .btn-start{background:linear-gradient(135deg,#51cf66,#2f9e44);color:#fff}
+  .btn-restart{background:linear-gradient(135deg,#ff6b6b,#c0392b);color:#fff}
+  .btn-center{text-align:center;margin:8px 0}
+  /* Modal */
+  .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;align-items:center;justify-content:center}
+  .modal.show{display:flex}
+  .modal-box{background:#fff;border-radius:20px;padding:30px;max-width:360px;width:90%;text-align:center;animation:popIn .3s ease}
+  @keyframes popIn{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal-box h2{color:#764ba2;margin-bottom:10px}
+  .modal-box p{color:#555;margin-bottom:16px;font-size:.95em}
+  .modal-box input{width:100%;padding:10px;border:2px solid #ddd;border-radius:10px;font-size:1em;margin-bottom:12px;outline:none}
+  .modal-box input:focus{border-color:#764ba2}
+  .emoji-big{font-size:3em;margin-bottom:10px}
+  .final-time{font-size:1.8em;font-weight:bold;color:#764ba2;margin:10px 0}
+  @media(max-width:600px){
+    .side-panel{width:100%}
+    .main-layout{flex-direction:column}
+    .cell{font-size:.7em}
+    h1{font-size:1.1em}
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🔍 Sopa de Letras</h1>
+  <p class="subtitle">Perfiles en Redes Sociales</p>
+
+  <div class="top-bar">
+    <div>
+      <div class="timer" id="timer">10:00</div>
+      <div style="color:rgba(255,255,255,.7);font-size:.75em">tiempo restante</div>
+    </div>
+    <div class="score-info">
+      <div id="found-count">0 / 15 palabras</div>
+      <div style="font-size:.75em;color:rgba(255,255,255,.7)">encontradas</div>
+    </div>
+  </div>
+
+  <div class="btn-center">
+    <button class="btn btn-start" id="startBtn" onclick="startGame()">▶ Iniciar Juego</button>
+  </div>
+
+  <div class="main-layout">
+    <div class="grid-wrap">
+      <div id="grid"></div>
+    </div>
+    <div class="side-panel">
+      <div class="words-panel">
+        <h3>📋 Palabras</h3>
+        <div id="word-list"></div>
+      </div>
+      <div class="top3-panel">
+        <h3>🏆 Top 3</h3>
+        <div id="top3-list"><div style="color:rgba(255,255,255,.5);font-size:.8em;text-align:center">Sin registros aún</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal nombre -->
+<div class="modal" id="nameModal">
+  <div class="modal-box">
+    <div class="emoji-big">👤</div>
+    <h2>¡Bienvenido!</h2>
+    <p>Ingresa tu nombre para el marcador</p>
+    <input type="text" id="playerName" placeholder="Tu nombre..." maxlength="20">
+    <button class="btn btn-start" onclick="confirmName()">Comenzar</button>
+  </div>
+</div>
+
+<!-- Modal fin -->
+<div class="modal" id="endModal">
+  <div class="modal-box">
+    <div class="emoji-big" id="endEmoji">🎉</div>
+    <h2 id="endTitle">¡Felicidades!</h2>
+    <p id="endMsg"></p>
+    <div class="final-time" id="endTime"></div>
+    <button class="btn btn-start" onclick="saveAndRestart()">🔄 Jugar de nuevo</button>
+  </div>
+</div>
+
+<script>
+const WORDS = ['BIOGRAFIA','INSTAGRAM','LINKEDIN','FACEBOOK','TIKTOK','YOUTUBE','PINTEREST','WHATSAPP','CANVA','LOGOTIPO','PORTADA','HASHTAG','ALCANCE','SEGURIDAD','OPTIMIZAR'];
+const SIZE = 15;
+const MEDALS = ['🥇','🥈','🥉'];
+
+let grid = [], cellEls = [], found = [], selecting = false, selCells = [], selWord = '';
+let timerInterval, secondsLeft = 600, gameActive = false;
+let playerName = '', top3 = [];
+let startTime = 0;
+
+// Load top3 from memory
+try { top3 = JSON.parse(localStorage.getItem('sopa_top3') || '[]'); } catch(e){ top3 = []; }
+
+function saveTop3(){ try{ localStorage.setItem('sopa_top3', JSON.stringify(top3)); }catch(e){} }
+
+function buildGrid(){
+  grid = Array.from({length:SIZE}, ()=>Array(SIZE).fill(''));
+  let placed = [];
+
+  const dirs = [[0,1],[1,0],[0,-1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];
+
+  for(let w of WORDS){
+    let ok = false;
+    for(let t=0;t<200&&!ok;t++){
+      let d = dirs[Math.floor(Math.random()*dirs.length)];
+      let r = Math.floor(Math.random()*SIZE);
+      let c = Math.floor(Math.random()*SIZE);
+      let er = r+d[0]*(w.length-1), ec = c+d[1]*(w.length-1);
+      if(er<0||er>=SIZE||ec<0||ec>=SIZE) continue;
+      let canPlace = true;
+      for(let i=0;i<w.length;i++){
+        let nr=r+d[0]*i, nc=c+d[1]*i;
+        if(grid[nr][nc]!==''&&grid[nr][nc]!==w[i]){canPlace=false;break;}
+      }
+      if(canPlace){
+        for(let i=0;i<w.length;i++) grid[r+d[0]*i][c+d[1]*i]=w[i];
+        placed.push({word:w,r,c,dr:d[0],dc:d[1]});
+        ok=true;
+      }
+    }
+  }
+
+  // Fill blanks
+  const ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(!grid[r][c]) grid[r][c]=ABC[Math.floor(Math.random()*26)];
+  return placed;
+}
+
+let placedWords = [];
+
+function renderGrid(){
+  const g = document.getElementById('grid');
+  g.style.gridTemplateColumns = `repeat(${SIZE},1fr)`;
+  g.innerHTML='';
+  cellEls=[];
+  for(let r=0;r<SIZE;r++){
+    for(let c=0;c<SIZE;c++){
+      const el=document.createElement('div');
+      el.className='cell';
+      el.textContent=grid[r][c];
+      el.dataset.r=r; el.dataset.c=c;
+      // Mouse
+      el.addEventListener('mousedown',e=>{if(!gameActive)return;e.preventDefault();startSel(r,c);});
+      el.addEventListener('mouseover',e=>{if(!gameActive||!selecting)return;extendSel(r,c);});
+      // Touch
+      el.addEventListener('touchstart',e=>{if(!gameActive)return;e.preventDefault();startSel(r,c);},{passive:false});
+      el.addEventListener('touchmove',e=>{
+        if(!gameActive||!selecting)return;
+        e.preventDefault();
+        let t=e.touches[0];
+        let target=document.elementFromPoint(t.clientX,t.clientY);
+        if(target&&target.classList.contains('cell')) extendSel(+target.dataset.r,+target.dataset.c);
+      },{passive:false});
+      g.appendChild(el);
+      cellEls.push(el);
+    }
+  }
+  document.addEventListener('mouseup',endSel);
+  document.addEventListener('touchend',endSel);
+}
+
+function cellIdx(r,c){return r*SIZE+c;}
+
+function startSel(r,c){
+  selecting=true;
+  selCells=[[r,c]];
+  selWord=grid[r][c];
+  highlightSel();
+}
+
+function extendSel(r,c){
+  if(!selCells.length) return;
+  let [sr,sc]=selCells[0];
+  let dr=r-sr, dc=c-sc;
+  let len=Math.max(Math.abs(dr),Math.abs(dc));
+  if(len===0){selCells=[[sr,sc]];selWord=grid[sr][sc];highlightSel();return;}
+  let ndr=Math.sign(dr), ndc=Math.sign(dc);
+  if(dr!==0&&dc!==0&&Math.abs(dr)!==Math.abs(dc)) return;
+  let cells=[];
+  for(let i=0;i<=len;i++) cells.push([sr+ndr*i,sc+ndc*i]);
+  selCells=cells;
+  selWord=cells.map(([rr,cc])=>grid[rr][cc]).join('');
+  highlightSel();
+}
+
+function highlightSel(){
+  cellEls.forEach(el=>{if(!el.classList.contains('found')) el.classList.remove('selected');});
+  selCells.forEach(([r,c])=>{
+    let el=cellEls[cellIdx(r,c)];
+    if(!el.classList.contains('found')) el.classList.add('selected');
+  });
+}
+
+function endSel(){
+  if(!selecting) return;
+  selecting=false;
+  checkWord();
+  selCells=[];
+  selWord='';
+  cellEls.forEach(el=>{if(!el.classList.contains('found')) el.classList.remove('selected');});
+}
+
+function checkWord(){
+  let w=selWord;
+  let wr=w.split('').reverse().join('');
+  let match=WORDS.find(ww=>!found.includes(ww)&&(ww===w||ww===wr));
+  if(match){
+    found.push(match);
+    selCells.forEach(([r,c])=>{
+      let el=cellEls[cellIdx(r,c)];
+      el.classList.remove('selected');
+      el.classList.add('found');
+    });
+    markWordFound(match);
+    updateFoundCount();
+    if(found.length===WORDS.length) endGame(true);
+  }
+}
+
+function markWordFound(w){
+  document.querySelectorAll('.word-item').forEach(el=>{
+    if(el.dataset.word===w) el.classList.add('found');
+  });
+}
+
+function renderWordList(){
+  const wl=document.getElementById('word-list');
+  wl.innerHTML='';
+  WORDS.forEach(w=>{
+    const d=document.createElement('div');
+    d.className='word-item';
+    d.dataset.word=w;
+    d.innerHTML=`<span class="check">✓</span>${w}`;
+    wl.appendChild(d);
+  });
+}
+
+function updateFoundCount(){
+  document.getElementById('found-count').textContent=`${found.length} / ${WORDS.length} palabras`;
+}
+
+function updateTimer(){
+  let m=Math.floor(secondsLeft/60), s=secondsLeft%60;
+  let el=document.getElementById('timer');
+  el.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  el.classList.toggle('warning',secondsLeft<=60);
+  if(secondsLeft<=0){clearInterval(timerInterval);endGame(false);}
+  secondsLeft--;
+}
+
+function startGame(){
+  document.getElementById('nameModal').classList.add('show');
+}
+
+function confirmName(){
+  let n=document.getElementById('playerName').value.trim();
+  if(!n){alert('Por favor ingresa tu nombre');return;}
+  playerName=n;
+  document.getElementById('nameModal').classList.remove('show');
+  initGame();
+}
+
+function initGame(){
+  found=[];
+  secondsLeft=600;
+  gameActive=true;
+  startTime=Date.now();
+  placedWords=buildGrid();
+  renderGrid();
+  renderWordList();
+  updateFoundCount();
+  clearInterval(timerInterval);
+  timerInterval=setInterval(updateTimer,1000);
+  document.getElementById('startBtn').style.display='none';
+}
+
+function endGame(won){
+  clearInterval(timerInterval);
+  gameActive=false;
+  let elapsed=Math.floor((Date.now()-startTime)/1000);
+  let m=Math.floor(elapsed/60), s=elapsed%60;
+  let timeStr=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+  if(won){
+    recordScore(playerName, elapsed, timeStr);
+  }
+
+  document.getElementById('endEmoji').textContent=won?'🎉':'⏰';
+  document.getElementById('endTitle').textContent=won?'¡Completado!':'¡Tiempo agotado!';
+  document.getElementById('endMsg').textContent=won
+    ? `¡${playerName}, encontraste todas las palabras!`
+    : `${playerName}, encontraste ${found.length} de ${WORDS.length} palabras.`;
+  document.getElementById('endTime').textContent=won?`⏱ ${timeStr}`:``;
+  document.getElementById('endModal').classList.add('show');
+  renderTop3();
+}
+
+function recordScore(name, secs, timeStr){
+  top3.push({name, secs, timeStr});
+  top3.sort((a,b)=>a.secs-b.secs);
+  top3=top3.slice(0,3);
+  saveTop3();
+}
+
+function renderTop3(){
+  const el=document.getElementById('top3-list');
+  if(!top3.length){el.innerHTML='<div style="color:rgba(255,255,255,.5);font-size:.8em;text-align:center">Sin registros aún</div>';return;}
+  el.innerHTML=top3.map((e,i)=>`
+    <div class="top3-entry">
+      <span><span class="medal">${MEDALS[i]}</span>${e.name}</span>
+      <span>${e.timeStr}</span>
+    </div>`).join('');
+}
+
+function saveAndRestart(){
+  document.getElementById('endModal').classList.remove('show');
+  document.getElementById('startBtn').style.display='inline-block';
+  document.getElementById('startBtn').textContent='▶ Jugar de nuevo';
+  found=[];
+  gameActive=false;
+  document.getElementById('timer').textContent='10:00';
+  document.getElementById('timer').classList.remove('warning');
+  updateFoundCount();
+  renderTop3();
+  // Reset grid visually
+  cellEls.forEach(el=>{el.classList.remove('found','selected');});
+}
+
+// Init
+renderWordList();
+renderTop3();
+const g=document.getElementById('grid');
+g.innerHTML='<div style="color:rgba(255,255,255,.6);text-align:center;padding:40px;font-size:.9em">Presiona "Iniciar Juego"<br>para comenzar 🎯</div>';
+</script>
+</body>
+</html>
